@@ -1,0 +1,46 @@
+# Produção: Nginx como reverse proxy + certificado SSL automático (Let's Encrypt)
+# Uso no servidor:  docker compose up -d --build
+
+services:
+  portfolio:
+    build: .
+    container_name: portfolio
+    restart: unless-stopped
+    expose:
+      - "80"
+    environment:
+      VIRTUAL_HOST: dlichotti.cloud,www.dlichotti.cloud
+      VIRTUAL_PORT: "80"
+      LETSENCRYPT_HOST: dlichotti.cloud,www.dlichotti.cloud
+
+  nginx-proxy:
+    image: nginxproxy/nginx-proxy:1.6
+    container_name: nginx-proxy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/tmp/docker.sock:ro
+      - certs:/etc/nginx/certs
+      - html:/usr/share/nginx/html
+
+  acme-companion:
+    image: nginxproxy/acme-companion:2.5
+    container_name: acme-companion
+    restart: unless-stopped
+    depends_on:
+      - nginx-proxy
+    environment:
+      DEFAULT_EMAIL: danielclichotti@gmail.com
+      NGINX_PROXY_CONTAINER: nginx-proxy
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - certs:/etc/nginx/certs
+      - html:/usr/share/nginx/html
+      - acme:/etc/acme.sh
+
+volumes:
+  certs:
+  html:
+  acme:
